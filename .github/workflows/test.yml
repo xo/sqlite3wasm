@@ -23,9 +23,9 @@ permissions:
   contents: read
 
 jobs:
-  # The release binaries of golangci-lint are built with Go 1.27.0, and they
-  # cannot read the export data of Go 1.27.4, which go.mod names. Each step
-  # builds golangci-lint from source with the Go of the job, so the two match.
+  # golangci-lint v2.13 holds golang.org/x/tools v0.49.0, which cannot read
+  # the export data of Go 1.27.4, which go.mod names. v2.14.0 is the first
+  # release with x/tools v0.50.0, which can.
   lint:
     name: Lint
     runs-on: ubuntu-latest
@@ -41,8 +41,7 @@ jobs:
       - name: Lint the root
         uses: golangci/golangci-lint-action@v9
         with:
-          version: v2.13.1
-          install-mode: goinstall
+          version: v2.15.0
 
       - name: Lint the root for js/wasm
         uses: golangci/golangci-lint-action@v9
@@ -50,14 +49,12 @@ jobs:
           GOOS: js
           GOARCH: wasm
         with:
-          version: v2.13.1
-          install-mode: goinstall
+          version: v2.15.0
 
       - name: Lint the test module
         uses: golangci/golangci-lint-action@v9
         with:
-          version: v2.13.1
-          install-mode: goinstall
+          version: v2.15.0
           working-directory: test
 
   test:
