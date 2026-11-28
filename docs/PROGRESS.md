@@ -19,8 +19,9 @@ Where the work stands, so that a session that ended can resume.
 
 ## Not done
 
-Nothing is committed. The work is staged for the maintainers to review.
-`docs/BACKLOG.md` holds the rest.
+The first commit is on `main` on GitHub. The CI workflow had not run on a
+GitHub runner before it, so read its first runs closely. `docs/BACKLOG.md`
+holds the rest.
 
 ## Peers
 
