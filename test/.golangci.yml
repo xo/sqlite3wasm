@@ -1,0 +1,138 @@
+# Lint configuration for the test module. The root has its own, because this
+# module holds chromedp, which the root must never import (D7).
+#
+# The posture is default: all, with a disable list, which is the house style
+# of the xo projects. A linter that makes idiomatic Go worse is disabled here
+# with the reason beside it. Only a real defect gets a code change (D8).
+version: "2"
+
+run:
+  modules-download-mode: readonly
+
+linters:
+  default: all
+  disable:
+    # The driver registers itself from init, and the compiled module and the
+    # engine that compiles it once for each process are package state.
+    - gochecknoinits
+    - gochecknoglobals
+    # Complexity metrics and line length. The code that walks a row is one
+    # switch, and splitting it hides the encoding it follows.
+    - cyclop
+    - funlen
+    - gocognit
+    - gocyclo
+    - maintidx
+    - nestif
+    - lll
+    # Style opinions that argue with gofmt or with plain code.
+    - wsl
+    - wsl_v5
+    - nlreturn
+    - varnamelen
+    - exhaustruct
+    - exhaustruct_v5
+    - mnd
+    - funcorder
+    - nilnil
+    - ireturn
+    - nonamedreturns
+    - noinlineerr
+    - prealloc
+    - recvcheck
+    - exhaustive
+    # err113 wants every error to be a wrapped sentinel, and wrapcheck wants
+    # every error wrapped. A sentinel here is a constant, which err113 does
+    # not know, and wrapping an error of database/sql loses its identity.
+    - err113
+    - wrapcheck
+    # contextcheck wants a context passed to Close, Commit, Rollback and Next,
+    # which database/sql calls with none.
+    - contextcheck
+    # depguard holds the dependency rule. Holding it twice means two places
+    # to change it.
+    - gomodguard
+    - gomodguard_v2
+    # The tests of the root are in package sqlite3wasm_test and open their
+    # own databases, and some cannot run in parallel.
+    - paralleltest
+    - testpackage
+  settings:
+    # DOUB is the prefix that the affinity rules of SQLite name for a real
+    # column, and it is not a misspelling of doubt.
+    misspell:
+      ignore-rules:
+        - doub
+    # The test module tests the root of this repository as it is on disk.
+    gomoddirectives:
+      replace-local: true
+    # D5 and D7. The test module adds chromedp and nothing else.
+    depguard:
+      rules:
+        main:
+          list-mode: strict
+          allow:
+            - $gostd
+            - github.com/xo/sqlite3wasm
+            - github.com/chromedp/chromedp
+    forbidigo:
+      analyze-types: true
+      forbid:
+        - pattern: ^context\.(Background|TODO)$
+          msg: take the context from the caller, never make one here
+        - pattern: ^\(\*database/sql\.(DB|Conn|Tx|Stmt)\)\.(Query|Exec|QueryRow|Prepare)$
+          msg: use the Context form, such as QueryContext
+    errorlint:
+      errorf: true
+      asserts: true
+      comparison: true
+    errcheck:
+      exclude-functions:
+        - (*database/sql.Rows).Close
+        - (*database/sql.DB).Close
+        - (*database/sql.Stmt).Close
+        - (*database/sql.Conn).Close
+    gosec:
+      excludes:
+        # G115 fires on every conversion between a Go int and a 32 bit
+        # address or length of the module. The module has 32 bit addresses,
+        # and SQLite limits a value to far less than 4 GB.
+        - G115
+    revive:
+      rules:
+        - name: context-as-argument
+        - name: error-naming
+        - name: error-return
+        - name: error-strings
+        - name: exported
+        - name: indent-error-flow
+        - name: package-comments
+        - name: receiver-naming
+        - name: var-naming
+  exclusions:
+    rules:
+      # The demo is a command. It makes the context that a command starts
+      # with, and its statements are the ones a reader runs to try the driver.
+      - path: cmd/demo/
+        linters:
+          - forbidigo
+          - unqueryvet
+          - gosec
+      # The tests run the build tools and serve files from a directory they
+      # made, and repeat their literals.
+      - path: _test\.go
+        linters:
+          - gosec
+          - goconst
+          - forcetypeassert
+          - noctx
+          - tparallel
+
+formatters:
+  enable:
+    - gofmt
+    - goimports
+  settings:
+    goimports:
+      local-prefixes:
+        - github.com/xo/sqlite3wasm

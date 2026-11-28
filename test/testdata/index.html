@@ -1,0 +1,37 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>sqlite3wasm test</title>
+<script src="wasm_exec.js"></script>
+<script>
+// This page runs a Go program built for js/wasm by Go or by TinyGo. browser_test.go opens
+// it with chromedp and reads window.done, window.exitCode and window.output.
+window.output = [];
+window.done = false;
+const log = console.log;
+console.log = (...args) => {
+  window.output.push(args.join(" "));
+  log(...args);
+};
+(async () => {
+  try {
+    const go = new Go();
+    const params = new URLSearchParams(location.search);
+    go.argv = ["test.wasm", ...(JSON.parse(params.get("args")) || [])];
+    go.exit = (code) => {
+      window.exitCode = code;
+    };
+    const src = await WebAssembly.instantiateStreaming(fetch(params.get("wasm") || "test.wasm"), go.importObject);
+    // TinyGo resolves run with the exit code and never calls go.exit.
+    const code = await go.run(src.instance);
+    if (window.exitCode === undefined && typeof code === "number") {
+      window.exitCode = code;
+    }
+  } catch (e) {
+    window.output.push(String(e));
+    if (window.exitCode === undefined) {
+      window.exitCode = 1;
+    }
+  }
+  window.done = true;
+})();
+</script>

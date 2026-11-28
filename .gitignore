@@ -1,0 +1,10 @@
+# Everything this repository ignores, in one file.
+
+# The Claude Code permissions of one person. The shared .claude/settings.json
+# is not ignored, because a setting that belongs to the project is committed.
+.claude/settings.local.json
+
+# The SQLite amalgamation, if somebody points SQLITE3WASM_CACHE into the
+# working tree. wasm/build.sh downloads it, and only the built module is
+# committed (D3).
+/wasm/sqlite-amalgamation-*

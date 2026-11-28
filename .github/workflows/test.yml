@@ -1,0 +1,99 @@
+# Tests sqlite3wasm on every push and pull request, and every night.
+#
+# The driver is the same on every operating system, because the module is
+# WebAssembly, so CI runs on Linux only. Three jobs run: the linters on both
+# modules and for both machines (D2), the tests of the root on wazero, and the
+# tests in Chrome with chromedp, built by Go and by TinyGo (D5, D6).
+#
+# The ubuntu-latest runner has Chrome. Nothing here has run on a GitHub runner
+# yet, so read the first run closely.
+name: Test
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  schedule:
+    # every night, so a new release of a tool or an action cannot hide
+    - cron: "17 4 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  lint:
+    name: Lint
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out
+        uses: actions/checkout@v5
+
+      - name: Set up Go
+        uses: actions/setup-go@v6
+        with:
+          go-version-file: go.mod
+
+      - name: Lint the root
+        uses: golangci/golangci-lint-action@v9
+        with:
+          version: v2.13.1
+
+      - name: Lint the root for js/wasm
+        uses: golangci/golangci-lint-action@v9
+        env:
+          GOOS: js
+          GOARCH: wasm
+        with:
+          version: v2.13.1
+
+      - name: Lint the test module
+        uses: golangci/golangci-lint-action@v9
+        with:
+          version: v2.13.1
+          working-directory: test
+
+  test:
+    name: Test on wazero
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out
+        uses: actions/checkout@v5
+
+      - name: Set up Go
+        uses: actions/setup-go@v6
+        with:
+          go-version-file: go.mod
+
+      - name: Check
+        run: |
+          test -z "$(gofmt -l .)"
+          go vet ./...
+          CGO_ENABLED=0 go build ./...
+          GOOS=js GOARCH=wasm go vet ./...
+          go test -race -count=2 ./...
+
+  browser:
+    name: Test in Chrome
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out
+        uses: actions/checkout@v5
+
+      - name: Set up Go
+        uses: actions/setup-go@v6
+        with:
+          go-version-file: go.mod
+
+      - name: Set up TinyGo
+        uses: acifani/setup-tinygo@v2
+        with:
+          tinygo-version: "0.44.0"
+
+      - name: Test
+        working-directory: test
+        run: |
+          test -z "$(gofmt -l .)"
+          go vet ./...
+          go test -count=1 -v ./...

@@ -1,0 +1,8 @@
+# Every text file is LF on every checkout, including one on Windows. Git for
+# Windows writes CRLF by default, and the decision files and the tests that
+# read them compare exact text.
+* text=auto eol=lf
+
+# The built module is binary. Git must never change its line endings or show
+# a text diff of it (D3).
+*.wasm binary
