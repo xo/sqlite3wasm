@@ -4,7 +4,7 @@ Where the work stands, so that a session that ended can resume.
 
 ## Done
 
-- `wasm/sqlite3.wasm` builds with zig 0.17.1 from SQLite 3.54.1. It imports
+- `wasm/sqlite3.wasm` builds with zig 0.17.1 from SQLite 3.55.0. It imports
   three functions and nothing from WASI (D3).
 - The driver runs on wazero and in Chrome. The tests of `driver_test.go` pass
   on both: types, several statements in one call, error codes, a deadline that
@@ -19,8 +19,7 @@ Where the work stands, so that a session that ended can resume.
 
 ## Not done
 
-The first commit is on `main` on GitHub. The CI workflow had not run on a
-GitHub runner before it, so read its first runs closely. `docs/BACKLOG.md`
+v0.1.0 and v0.1.1 are released, and CI passes on GitHub. `docs/BACKLOG.md`
 holds the rest.
 
 ## Peers

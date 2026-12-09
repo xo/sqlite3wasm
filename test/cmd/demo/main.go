@@ -20,7 +20,7 @@ var script = []string{
 	`CREATE TABLE t (id INTEGER PRIMARY KEY, name TEXT, at TIMESTAMP)`,
 	`INSERT INTO t (name, at) VALUES ('alpha', '2026-11-29 06:00:00'), ('beta', NULL) RETURNING id`,
 	`SELECT id, name, at FROM t ORDER BY id`,
-	`SELECT sqlite_version() >= '3.54', sqrt(16), json_extract('{"a":[1,2]}', '$.a[1]')`,
+	`SELECT sqlite_version() >= '3.55', sqrt(16), json_extract('{"a":[1,2]}', '$.a[1]')`,
 }
 
 func main() {

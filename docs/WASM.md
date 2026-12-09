@@ -6,7 +6,7 @@ says how it is built and what it holds (D3).
 
 ## Building it
 
-You need zig, `wasm-opt` from Binaryen, `curl`, `unzip` and `sha3sum`. The
+You need zig, `wasm-opt` from Binaryen, `curl`, `unzip`, and `sha3sum` or `openssl`. The
 module was last built with zig 0.17.1. Run the script from any directory:
 
 ```bash
@@ -20,12 +20,11 @@ script uses that copy and downloads nothing.
 
 The release is in three variables at the top of the script:
 `SQLITE_VERSION`, `SQLITE_YEAR` and `SQLITE_SHA3`. Change all three together.
-`SQLITE_SHA3` is empty today, so the script does not check the download yet.
-Fill it from the download page of sqlite.org before the next build.
+`SQLITE_SHA3` is the SHA3-256 of the zip file, as the download page of
+sqlite.org lists it. The script stops if the download does not match it.
 
-The module in the repository is SQLite 3.54.1. It was built from the
-amalgamation that `mattn/go-sqlite3` v1.14.53 ships, which is the same release
-with a line around it that changes nothing in this build.
+The module in the repository is SQLite 3.55.0. The script built it from the
+download.
 
 Run `go test ./...` and the browser tests of `docs/TESTING.md` after a build.
 

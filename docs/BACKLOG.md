@@ -16,15 +16,11 @@ decide an open question on your own. Ask the maintainers.
 
 ## Work
 
-- Fill `SQLITE_SHA3` in `wasm/build.sh` and build the module again from the
-  download, so that the committed module comes from the script alone.
 - Named arguments. `sqlite3_bind_parameter_index` is not exported yet, and
   `CheckNamedValue` refuses a name.
 - `driver.SessionResetter`, if a connection gains state that a pool needs to
   reset.
 - OPFS persistence, which works only in a Worker (D3).
-- A CI job that runs the browser tests. The workflow runs them on
-  `ubuntu-latest`, which has Chrome, and has not run on GitHub yet.
 - A loader function that the connector calls at its first connection, if a
   tutorial needs to fetch a database only when it is opened. D9 rejected it
   for now.

@@ -15,9 +15,9 @@ SRC=$(realpath "$(dirname "${BASH_SOURCE[0]}")")
 
 # The SQLite release. Change all three together. The hash is the SHA3-256 of
 # the zip file that sqlite.org lists on its download page.
-SQLITE_VERSION=3540100
+SQLITE_VERSION=3550000
 SQLITE_YEAR=2026
-SQLITE_SHA3=
+SQLITE_SHA3=d1ae05ff834bde94ce8d795034d3727ea12fae09711b96703539ba580b824214
 
 CACHE=${SQLITE3WASM_CACHE:-${XDG_CACHE_HOME:-$HOME/.cache}/sqlite3wasm}
 
@@ -28,10 +28,16 @@ if [ -z "${SQLITE3WASM_SRC:-}" ]; then
     mkdir -p "$CACHE"
     ZIP=$CACHE/$NAME.zip
     curl -fsSL -o "$ZIP" "https://sqlite.org/$SQLITE_YEAR/$NAME.zip"
-    if [ -n "$SQLITE_SHA3" ]; then
-      echo "$SQLITE_SHA3  $ZIP" | sha3sum -a 256 -c -
+    # sha3sum is not on every system, and OpenSSL has SHA3-256 from 1.1.1, so
+    # use whichever is there. curl writes over the zip at the next run.
+    if command -v sha3sum >/dev/null; then
+      SUM=$(sha3sum -a 256 "$ZIP" | cut -d' ' -f1)
     else
-      echo "build.sh: SQLITE_SHA3 is empty, so the download is not checked" >&2
+      SUM=$(openssl dgst -sha3-256 -r "$ZIP" | cut -d' ' -f1)
+    fi
+    if [ "$SUM" != "$SQLITE_SHA3" ]; then
+      echo "build.sh: the SHA3-256 of $NAME.zip is $SUM, not $SQLITE_SHA3" >&2
+      exit 1
     fi
     (cd "$CACHE" && unzip -oq "$ZIP")
   fi

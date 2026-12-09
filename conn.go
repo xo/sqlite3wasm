@@ -370,7 +370,7 @@ func (c *Conn) AutoCommit() bool {
 	return err != nil || v != 0
 }
 
-// Version returns the release of SQLite, such as 3.54.1.
+// Version returns the release of SQLite, such as 3.55.0.
 func (c *Conn) Version(ctx context.Context) (string, error) {
 	c.mod.mu.Lock()
 	defer c.mod.mu.Unlock()
