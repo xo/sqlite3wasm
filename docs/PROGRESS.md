@@ -13,6 +13,11 @@ Where the work stands, so that a session that ended can resume.
 - `Preload` gives a memdb database its starting content, as the `usql`
   session proposed and the maintainers chose (D9). The page that starts
   `usql` calls it, and `usql` changes nothing.
+- A browser build fetches the module at the first open and checks its
+  SHA-256, so the module is not in the Go program (D10). `SetLoader` and
+  `SetSaver` connect a memdb database to a file of the program (D11). The
+  `usql` session asked for both for the demo on `usql-site`, and the
+  maintainers chose the design.
 - `cmd/demo` in the `test` module runs in Chrome when built by Go and by
   TinyGo (D6).
 - The repository follows the layout of the other `xo` repositories (D8).

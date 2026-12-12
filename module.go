@@ -2,19 +2,53 @@ package sqlite3wasm
 
 import (
 	"context"
-	_ "embed"
+	"crypto/sha256"
 	"encoding/binary"
+	"encoding/hex"
 	"fmt"
 	"slices"
 	"sync"
 	"sync/atomic"
 )
 
-// wasmModule is SQLite and wasm/xo.c, built by wasm/build.sh with zig. See
-// docs/WASM.md.
+// moduleSHA256 is the SHA-256 of wasm/sqlite3.wasm, which wasm/build.sh
+// builds with zig. Change it each time the module is built again. The wazero
+// build embeds the module and checks it at the first open, so every test
+// fails when the two do not match. A browser build checks the module that it
+// fetches (D10).
+const moduleSHA256 = "5ec43d048aa42d4931d00911ba739ee0fc487e25efc3101625ccb3829dc91b2c"
+
+// moduleURL is the URL that a browser build fetches the module from.
+var moduleURL struct {
+	mu  sync.Mutex
+	url string
+}
+
+// SetModuleURL sets the URL that a program built for a browser fetches the
+// module of SQLite from, at the first open. The default is "sqlite3.wasm",
+// which the browser resolves against the URL of the page. Copy
+// wasm/sqlite3.wasm of this module to that URL. The module is checked
+// against its SHA-256 before it runs, so a different file fails the open
+// (D10).
 //
-//go:embed wasm/sqlite3.wasm
-var wasmModule []byte
+// Call it from the program that starts the client, before the first open,
+// and never from init. A build that is not for a browser embeds the module
+// and does not use the URL.
+func SetModuleURL(url string) {
+	moduleURL.mu.Lock()
+	defer moduleURL.mu.Unlock()
+	moduleURL.url = url
+}
+
+// checkModule returns ErrChecksum if b is not the module that this release
+// of the package was built with.
+func checkModule(b []byte) error {
+	sum := sha256.Sum256(b)
+	if got := hex.EncodeToString(sum[:]); got != moduleSHA256 {
+		return fmt.Errorf("checking %d bytes with the SHA-256 %s: %w", len(b), got, ErrChecksum)
+	}
+	return nil
+}
 
 // fn names an export of the module. The order matches fnNames.
 type fn int

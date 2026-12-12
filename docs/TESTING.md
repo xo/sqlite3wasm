@@ -29,13 +29,16 @@ skip. `TestDemo` skips TinyGo when `tinygo` is not on the `PATH`.
 The harness is `test/testdata/index.html`. It loads `wasm_exec.js` from the
 toolchain that built the program, runs the program and keeps what it prints.
 `window.done`, `window.exitCode` and `window.output` are what chromedp reads.
+The tests copy `wasm/sqlite3.wasm` beside the page, because a browser build
+fetches it (D10). `TestDemoWithoutTheModule` runs the demo without it and
+expects an error that names the URL.
 
 To watch a run by hand, build a program, copy the files into a directory and
 serve it:
 
 ```bash
 GOOS=js GOARCH=wasm go build -o /tmp/demo/demo.wasm ./test/cmd/demo
-cp "$(go env GOROOT)/lib/wasm/wasm_exec.js" test/testdata/index.html /tmp/demo/
+cp "$(go env GOROOT)/lib/wasm/wasm_exec.js" test/testdata/index.html wasm/sqlite3.wasm /tmp/demo/
 ```
 
 Then open `index.html?wasm=demo.wasm` from any static file server and read the

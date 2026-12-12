@@ -1,8 +1,9 @@
 # The WebAssembly module
 
 `wasm/sqlite3.wasm` is SQLite and `wasm/xo.c`, built by `wasm/build.sh` with
-zig. It is committed, and `module.go` embeds it with `go:embed`. This document
-says how it is built and what it holds (D3).
+zig. It is committed. `machine_wazero.go` embeds it with `go:embed`, and a
+browser build fetches it from a URL (D10). This document says how it is built
+and what it holds (D3).
 
 ## Building it
 
@@ -26,7 +27,11 @@ sqlite.org lists it. The script stops if the download does not match it.
 The module in the repository is SQLite 3.55.0. The script built it from the
 download.
 
-Run `go test ./...` and the browser tests of `docs/TESTING.md` after a build.
+After a build, write the SHA-256 of the new module into `moduleSHA256` in
+`module.go`. `sha256sum wasm/sqlite3.wasm` prints it. Until then, every test
+fails with `ErrChecksum`, because a browser build refuses a module that does
+not match it (D10). Then run `go test ./...` and the browser tests of
+`docs/TESTING.md`.
 
 ## The flags
 

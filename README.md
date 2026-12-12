@@ -28,8 +28,8 @@
 # About
 
 `sqlite3wasm` is a `database/sql` driver for [SQLite][sqlite] that needs no
-cgo. SQLite is built for WebAssembly with [zig][zig] and embedded in the
-package.
+cgo. SQLite is built for WebAssembly with [zig][zig]. A browser build fetches
+the module at the first open, and every other build embeds it.
 
 It is made for Go programs that run in a web browser. In a program built with
 `GOOS=js GOARCH=wasm`, the WebAssembly engine of the browser runs SQLite next
@@ -53,6 +53,19 @@ go get github.com/xo/sqlite3wasm
 
 The only dependency is wazero, and a browser build does not link it. You need
 neither zig nor a C compiler. The built module is in the repository.
+
+A program built for a browser fetches the module from the URL `sqlite3.wasm`,
+relative to the page, at the first open. Copy the module of the version that
+`go.mod` requires beside the page:
+
+```sh
+cp "$(go list -m -f '{{.Dir}}' github.com/xo/sqlite3wasm)/wasm/sqlite3.wasm" site/
+```
+
+To fetch it from another URL, call `sqlite3wasm.SetModuleURL(url)` from `main`
+before the first open. The driver checks the SHA-256 of the module before it
+runs it, so a module of another version fails the open with
+`ErrChecksum`. A fetch that fails returns `ErrFetch` and the URL.
 
 # Using
 
@@ -85,6 +98,22 @@ err := sqlite3wasm.Preload("northwind.db", data)
 db, err := sql.Open("sqlite3wasm", "northwind.db")
 ```
 
+To make a file system the store of named databases, call `SetLoader` and
+`SetSaver` from `main`. The first connection of each `sql.DB` calls the
+loader for a name that no `Preload` names. When the `sql.DB` closes, the
+saver gets the bytes of the database if they changed. Each is one for the
+whole process, so the client passes an absolute name, such as
+`/home/user/examples.db`:
+
+```go
+sqlite3wasm.SetLoader(func(ctx context.Context, name string) ([]byte, error) {
+	return os.ReadFile(name)
+})
+sqlite3wasm.SetSaver(func(ctx context.Context, name string, data []byte) error {
+	return os.WriteFile(name, data, 0o644)
+})
+```
+
 To load a database file into one connection, pass its bytes to
 `Conn.Deserialize` through `sql.Conn.Raw`:
 
@@ -105,7 +134,8 @@ sqlite3wasm.ErrConstraint)` tests the primary code.
 
 A context with a deadline stops a long statement, in a browser too. Do not
 open the first connection from a function that JavaScript calls, such as an
-event handler, because it waits for the browser to compile the module.
+event handler, because it waits for the browser to fetch and compile the
+module.
 
 # How it works
 
@@ -114,8 +144,9 @@ file layer and imports no WASI function, only three functions that are built
 into JavaScript. So a browser needs no shim and no script of ours to run it.
 
 The driver reaches the module through one of two files, chosen by the `js`
-build tag. `machine_wazero.go` calls it with wazero. `machine_js.go` compiles
-the embedded module with `WebAssembly.compile` and calls it with `syscall/js`.
+build tag. `machine_wazero.go` calls it with wazero. `machine_js.go` fetches
+the module, checks it and compiles it with `WebAssembly.compile`, and calls it
+with `syscall/js`.
 The rest of the driver is the same for both. One call and one copy move a
 whole row. [`docs/WASM.md`](docs/WASM.md) has the build, the flags, the imports
 and the exports.
@@ -142,7 +173,7 @@ and by TinyGo in Chrome. [`docs/TESTING.md`](docs/TESTING.md) has the details.
 | Find work that is known and not done | [`docs/BACKLOG.md`](docs/BACKLOG.md) |
 | See where the work stands | [`docs/PROGRESS.md`](docs/PROGRESS.md) |
 
-There are 9 decisions so far.
+There are 11 decisions so far.
 
 # Related projects
 

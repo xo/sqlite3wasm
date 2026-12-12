@@ -14,16 +14,16 @@ import (
 // syscall/js, and the two have separate memories, so every byte that crosses
 // is copied (D2, D3).
 //
-// The page loads nothing for this. The module is embedded in the Go program,
-// which compiles it with WebAssembly.compile. The three functions that the
-// module imports are built into JavaScript, so no Go code runs while SQLite
-// runs.
+// The module is not in the Go program. The first open fetches it from the
+// URL that SetModuleURL sets, checks its SHA-256 and compiles it with
+// WebAssembly.compile (D10). The three functions that the module imports are
+// built into JavaScript, so no Go code runs while SQLite runs.
 
-// engine holds the compiled module, which every machine instantiates.
+// engine holds the compiled module, which every machine instantiates. A
+// fetch that fails is not kept, so the next open tries again.
 var engine struct {
-	once   sync.Once
+	mu     sync.Mutex
 	module js.Value
-	err    error
 }
 
 // machine is one instance of the module. It is not safe for concurrent use,
@@ -40,13 +40,9 @@ type machine struct {
 // an event handler, because it waits for a promise, and a promise cannot
 // settle until that function returns.
 func newMachine(ctx context.Context, _ func(id int32) bool) (*machine, error) {
-	engine.once.Do(func() {
-		src := js.Global().Get("Uint8Array").New(len(wasmModule))
-		js.CopyBytesToJS(src, wasmModule)
-		engine.module, engine.err = await(ctx, js.Global().Get("WebAssembly").Call("compile", src))
-	})
-	if engine.err != nil {
-		return nil, fmt.Errorf("compiling the module: %w", engine.err)
+	compiled, err := compiledModule(ctx)
+	if err != nil {
+		return nil, err
 	}
 	global := js.Global()
 	env := global.Get("Object").New()
@@ -56,7 +52,7 @@ func newMachine(ctx context.Context, _ func(id int32) bool) (*machine, error) {
 	env.Set("xo_interrupted", global.Get("Function").Get("prototype"))
 	imports := global.Get("Object").New()
 	imports.Set("env", env)
-	inst, err := await(ctx, global.Get("WebAssembly").Call("instantiate", engine.module, imports))
+	inst, err := await(ctx, global.Get("WebAssembly").Call("instantiate", compiled, imports))
 	if err != nil {
 		return nil, fmt.Errorf("instantiating the module: %w", err)
 	}
@@ -71,6 +67,51 @@ func newMachine(ctx context.Context, _ func(id int32) bool) (*machine, error) {
 		init.Invoke()
 	}
 	return m, nil
+}
+
+// moduleLocation returns the URL of the module.
+func moduleLocation() string {
+	moduleURL.mu.Lock()
+	defer moduleURL.mu.Unlock()
+	if moduleURL.url == "" {
+		return "sqlite3.wasm"
+	}
+	return moduleURL.url
+}
+
+// compiledModule returns the compiled module, and fetches, checks and
+// compiles it at the first call that succeeds.
+func compiledModule(ctx context.Context) (js.Value, error) {
+	engine.mu.Lock()
+	defer engine.mu.Unlock()
+	if !engine.module.IsUndefined() {
+		return engine.module, nil
+	}
+	url := moduleLocation()
+	global := js.Global()
+	resp, err := await(ctx, global.Call("fetch", url))
+	if err != nil {
+		return js.Undefined(), fmt.Errorf("fetching the module from %s: %w: %w", url, ErrFetch, err)
+	}
+	if !resp.Get("ok").Bool() {
+		return js.Undefined(), fmt.Errorf("fetching the module from %s: status %d: %w", url, resp.Get("status").Int(), ErrFetch)
+	}
+	buf, err := await(ctx, resp.Call("arrayBuffer"))
+	if err != nil {
+		return js.Undefined(), fmt.Errorf("reading the module from %s: %w: %w", url, ErrFetch, err)
+	}
+	src := global.Get("Uint8Array").New(buf)
+	b := make([]byte, src.Get("length").Int())
+	js.CopyBytesToGo(b, src)
+	if err := checkModule(b); err != nil {
+		return js.Undefined(), fmt.Errorf("checking the module from %s: %w", url, err)
+	}
+	compiled, err := await(ctx, global.Get("WebAssembly").Call("compile", src))
+	if err != nil {
+		return js.Undefined(), fmt.Errorf("compiling the module from %s: %w", url, err)
+	}
+	engine.module = compiled
+	return compiled, nil
 }
 
 // await waits for a promise to settle and returns its value.

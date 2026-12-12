@@ -12,7 +12,9 @@ The assertions at the top of each file hold the list.
 | `Rows` | `driver.Rows`, `driver.RowsColumnTypeDatabaseTypeName`, `driver.RowsColumnTypeScanType`, `driver.RowsColumnTypeNullable` |
 
 `Preload` gives a memdb database its starting content before a client opens
-it (D9).
+it (D9). `SetLoader` and `SetSaver` connect a memdb database to a file (D11).
+`SetModuleURL` sets the URL that a browser build fetches the module from
+(D10).
 
 `Conn` also has methods that a caller reaches through `sql.Conn.Raw`:
 `AutoCommit`, which `usql` reads for its prompt, `Version`, `Deserialize` and

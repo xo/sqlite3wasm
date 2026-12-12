@@ -5,6 +5,7 @@ package sqlite3wasm
 import (
 	"context"
 	"crypto/rand"
+	_ "embed"
 	"encoding/binary"
 	"fmt"
 	"math"
@@ -19,12 +20,20 @@ import (
 // every target that is not a browser. That build exists for the tests, so
 // that go test ./... runs the same module on any computer (D2).
 
+// wasmModule is SQLite and wasm/xo.c, built by wasm/build.sh with zig. Only
+// this build embeds it. A browser build fetches it (D10).
+//
+//go:embed wasm/sqlite3.wasm
+var wasmModule []byte
+
 // engine is the wazero state that every machine shares. The module is
-// compiled once for each process, and each machine instantiates it in a
-// runtime of its own, which reads the compiled code from the shared cache.
+// checked and compiled once for each process, and each machine instantiates
+// it in a runtime of its own, which reads the compiled code from the shared
+// cache.
 var engine struct {
 	once  sync.Once
 	cache wazero.CompilationCache
+	err   error
 }
 
 // machine is one instance of the module. It is not safe for concurrent use,
@@ -43,7 +52,11 @@ type machine struct {
 func newMachine(ctx context.Context, interrupted func(id int32) bool) (*machine, error) {
 	engine.once.Do(func() {
 		engine.cache = wazero.NewCompilationCache()
+		engine.err = checkModule(wasmModule)
 	})
+	if engine.err != nil {
+		return nil, fmt.Errorf("checking the embedded module: %w", engine.err)
+	}
 	cfg := wazero.NewRuntimeConfig().
 		WithCompilationCache(engine.cache).
 		WithCoreFeatures(api.CoreFeaturesV2)

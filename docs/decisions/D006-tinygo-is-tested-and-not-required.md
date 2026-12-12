@@ -3,7 +3,7 @@
 Status: Proposed.
 
 The package builds with TinyGo for `-target wasm` with no change. The browser
-machine of D2 uses `syscall/js` and `go:embed`, which TinyGo has.
+machine of D2 uses `syscall/js` and `fetch`, which TinyGo has.
 `TestDemo` in the `test` module builds `cmd/demo` with Go and with TinyGo and
 runs each in Chrome. It skips TinyGo when it is not installed.
 

@@ -128,6 +128,12 @@ const (
 	// ErrModule is the error of a module that does not hold what the driver
 	// needs, or that trapped.
 	ErrModule DriverError = "sqlite3wasm: running the module"
+	// ErrFetch is the error of a browser build that cannot fetch the module
+	// from the URL that SetModuleURL sets.
+	ErrFetch DriverError = "sqlite3wasm: fetching the module"
+	// ErrChecksum is the error of a module that is not the one this release
+	// of the package was built with.
+	ErrChecksum DriverError = "sqlite3wasm: the module does not match its SHA-256"
 	// ErrNamed is the error of a named argument, which the driver does not
 	// take yet.
 	ErrNamed DriverError = "sqlite3wasm: binding a named argument is not supported"

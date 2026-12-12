@@ -6,7 +6,9 @@ import (
 	"database/sql"
 	"errors"
 	"fmt"
+	"io/fs"
 	"reflect"
+	"sync"
 	"testing"
 	"time"
 
@@ -257,6 +259,90 @@ func image(t *testing.T, v string) []byte {
 		t.Fatal(err)
 	}
 	return data
+}
+
+// files is a file system in memory for the Loader and the Saver.
+type files struct {
+	mu    sync.Mutex
+	m     map[string][]byte
+	saves int
+}
+
+func (f *files) load(_ context.Context, name string) ([]byte, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	if name == "/broken.db" {
+		return nil, fs.ErrPermission
+	}
+	data, ok := f.m[name]
+	if !ok {
+		return nil, fs.ErrNotExist
+	}
+	return data, nil
+}
+
+func (f *files) save(_ context.Context, name string, data []byte) error {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.m[name] = data
+	f.saves++
+	return nil
+}
+
+func (f *files) count() (int, bool) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	_, ok := f.m["/new.db"]
+	return f.saves, ok
+}
+
+// TestLoaderAndSaver is not parallel, because the Loader and the Saver are
+// set for the whole process, and a test that runs alone runs before every
+// parallel test.
+func TestLoaderAndSaver(t *testing.T) {
+	ctx := t.Context()
+	f := &files{m: map[string][]byte{"/home/user/examples.db": image(t, "examples")}}
+	sqlite3wasm.SetLoader(f.load)
+	sqlite3wasm.SetSaver(f.save)
+	t.Cleanup(func() {
+		sqlite3wasm.SetLoader(nil)
+		sqlite3wasm.SetSaver(nil)
+	})
+	// A file loads, and reading it saves nothing.
+	db := openDB(t, "/home/user/examples.db")
+	var v string
+	if err := db.QueryRowContext(ctx, `SELECT group_concat(v) FROM d`).Scan(&v); err != nil || v != "examples" {
+		t.Fatalf("expected examples, got %q and %v", v, err)
+	}
+	if err := db.Close(); err != nil {
+		t.Fatal(err)
+	}
+	// A name with no file starts empty, and is saved only after a change.
+	if err := openDB(t, "new.db").Close(); err != nil {
+		t.Fatal(err)
+	}
+	if n, ok := f.count(); n != 0 || ok {
+		t.Fatalf("expected no save of an unchanged database, got %d saves", n)
+	}
+	db = openDB(t, "new.db")
+	if _, err := db.ExecContext(ctx, `CREATE TABLE t (a INTEGER); INSERT INTO t VALUES (1)`); err != nil {
+		t.Fatal(err)
+	}
+	if err := db.Close(); err != nil {
+		t.Fatal(err)
+	}
+	if n, ok := f.count(); n != 1 || !ok {
+		t.Fatalf("expected one save of /new.db, got %d saves", n)
+	}
+	// The saved database loads again.
+	var n int
+	if err := openDB(t, "/new.db").QueryRowContext(ctx, `SELECT count(*) FROM t`).Scan(&n); err != nil || n != 1 {
+		t.Fatalf("expected 1 row in the saved database, got %d and %v", n, err)
+	}
+	// An error of the loader fails the open.
+	if err := openDB(t, "broken.db").PingContext(ctx); !errors.Is(err, fs.ErrPermission) {
+		t.Fatalf("expected the error of the loader, got %v", err)
+	}
 }
 
 func TestPreloadIsSharedAndStartsEachDBAgain(t *testing.T) {

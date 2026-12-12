@@ -32,6 +32,7 @@ func TestBrowser(t *testing.T) {
 	build(t, "..", "test.wasm", "go", "test", "-c", "-o", filepath.Join(dir, "test.wasm"), "github.com/xo/sqlite3wasm")
 	copyFile(t, filepath.Join(goroot(t, "go"), "lib", "wasm", "wasm_exec.js"), filepath.Join(dir, "wasm_exec.js"))
 	copyFile(t, filepath.Join("testdata", "index.html"), filepath.Join(dir, "index.html"))
+	copyFile(t, filepath.Join("..", "wasm", "sqlite3.wasm"), filepath.Join(dir, "sqlite3.wasm"))
 	args := []string{"-test.v", "-test.run", "^(" + strings.Join(driverTests(t), "|") + ")$"}
 	if code := runPage(t, chrome, dir, "test.wasm", args, true); code != 0 {
 		t.Errorf("the tests exited with %d", code)
@@ -65,6 +66,7 @@ func TestDemo(t *testing.T) {
 			build(t, ".", "demo.wasm", cmd...)
 			copyFile(t, execJS, filepath.Join(dir, "wasm_exec.js"))
 			copyFile(t, filepath.Join("testdata", "index.html"), filepath.Join(dir, "index.html"))
+			copyFile(t, filepath.Join("..", "wasm", "sqlite3.wasm"), filepath.Join(dir, "sqlite3.wasm"))
 			var output strings.Builder
 			code := runPage(t, chrome, dir, "demo.wasm", nil, false, &output)
 			if code != 0 {
@@ -74,6 +76,25 @@ func TestDemo(t *testing.T) {
 				t.Errorf("expected\n%s\ngot\n%s", demoOutput, got)
 			}
 		})
+	}
+}
+
+// TestDemoWithoutTheModule runs cmd/demo on a page that has no
+// sqlite3.wasm beside it. The open fails with an error that names the URL
+// (D10).
+func TestDemoWithoutTheModule(t *testing.T) {
+	chrome := findChrome(t)
+	dir := t.TempDir()
+	build(t, ".", "demo.wasm", "go", "build", "-o", filepath.Join(dir, "demo.wasm"), "./cmd/demo")
+	copyFile(t, filepath.Join(goroot(t, "go"), "lib", "wasm", "wasm_exec.js"), filepath.Join(dir, "wasm_exec.js"))
+	copyFile(t, filepath.Join("testdata", "index.html"), filepath.Join(dir, "index.html"))
+	var output strings.Builder
+	if code := runPage(t, chrome, dir, "demo.wasm", nil, false, &output); code == 0 {
+		t.Fatalf("expected the demo to fail, and it exited with 0:\n%s", output.String())
+	}
+	const want = "fetching the module from sqlite3.wasm: status 404"
+	if got := output.String(); !strings.Contains(got, want) {
+		t.Errorf("expected the output to hold %q, got\n%s", want, got)
 	}
 }
 

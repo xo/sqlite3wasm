@@ -1,6 +1,6 @@
 # D3. SQLite is built with zig with no file layer and no WASI import
 
-Status: Proposed.
+Status: Proposed. Amended by D10.
 
 `wasm/build.sh` builds `wasm/sqlite3.wasm` from the SQLite amalgamation and
 `wasm/xo.c` with `zig cc -target wasm32-wasi`, and runs `wasm-opt` on the

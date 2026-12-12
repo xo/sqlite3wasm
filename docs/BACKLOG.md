@@ -21,8 +21,5 @@ decide an open question on your own. Ask the maintainers.
 - `driver.SessionResetter`, if a connection gains state that a pool needs to
   reset.
 - OPFS persistence, which works only in a Worker (D3).
-- A loader function that the connector calls at its first connection, if a
-  tutorial needs to fetch a database only when it is opened. D9 rejected it
-  for now.
 - A benchmark of the browser machine against the wazero machine and against
   the JavaScript build from sqlite.org, to measure what D1 claims.

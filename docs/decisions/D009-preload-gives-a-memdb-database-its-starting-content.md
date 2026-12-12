@@ -1,6 +1,6 @@
 # D9. Preload gives a memdb database its starting content
 
-Status: Decided. Amends D4.
+Status: Decided. Amends D4. Amended by D11.
 
 `sqlite3wasm.Preload(name string, data []byte) error` registers the bytes of a
 database file under a memdb name. The first connection of each connector that
