@@ -1,7 +1,9 @@
 <div align="center">
   <a href="#about" title="About">About</a> |
   <a href="#installing" title="Installing">Installing</a> |
+  <a href="#features" title="Features">Features</a> |
   <a href="#using" title="Using">Using</a> |
+  <a href="#dsn" title="DSN">DSN</a> |
   <a href="#how-it-works" title="How it works">How it works</a> |
   <a href="#testing" title="Testing">Testing</a> |
   <a href="#documents" title="Documents">Documents</a> |
@@ -45,6 +47,23 @@ use [`mattn/go-sqlite3`][mattn] or [`modernc.org/sqlite`][modernc].
 The package also builds with [TinyGo][tinygo], and a TinyGo program is about a
 third of the size of the same Go program.
 
+# Features
+
+The driver has these features:
+
+- Transactions. SQLite has one isolation level, serializable. A read-only
+  transaction refuses a statement that writes.
+- Pragmas. The DSN key `pragma` runs a pragma on each new connection.
+- Preload. `Preload` gives a named database its starting content.
+- A loader and a saver. `SetLoader` and `SetSaver` read a named database from
+  a store, and write it back when it changed.
+- Serialize. `Conn.Serialize` and `Conn.Deserialize` move a whole database as
+  bytes.
+- Cancellation. A context that ends stops a long statement, in a browser too.
+- The browser build. A program built with `GOOS=js GOARCH=wasm` fetches the
+  module and runs it in the WebAssembly engine of the browser.
+- TinyGo. The package builds with TinyGo.
+
 # Installing
 
 ```sh
@@ -81,12 +100,7 @@ db, err := sql.Open("sqlite3wasm", ":memory:")
 
 Every database is in memory. `:memory:` opens a database for one connection.
 Any other name, such as `northwind.db`, opens a database that every connection
-of the same `sql.DB` shares. The name can start with the scheme
-`sqlite3wasm:`, and the key `pragma` runs a pragma on each new connection:
-
-```text
-sqlite3wasm:northwind.db?pragma=foreign_keys(0)
-```
+of the same `sql.DB` shares. The [DSN](#dsn) section has the keys.
 
 To give a named database its starting content, such as a file that a page
 fetched, call `Preload` before the database is opened. The first connection
@@ -136,6 +150,31 @@ A context with a deadline stops a long statement, in a browser too. Do not
 open the first connection from a function that JavaScript calls, such as an
 event handler, because it waits for the browser to fetch and compile the
 module.
+
+# DSN
+
+A DSN (data source name) has this form:
+
+```text
+[sqlite3wasm:]name[?key=value&...]
+```
+
+The scheme `sqlite3wasm:` is optional. The name is `:memory:` or the name of a
+shared database, such as `northwind.db`. An empty name is the same as
+`:memory:`. The query has these keys:
+
+| Key | Value | Default |
+| --- | --- | --- |
+| `pragma` | A pragma that runs on each new connection, as `PRAGMA` followed by the value, such as `foreign_keys(0)`. The key can repeat, and the pragmas run in order. | none |
+
+Any other key is an error, `ErrUnknownKey`, so that a spelling mistake does not
+go unseen. For example:
+
+```text
+sqlite3wasm:northwind.db?pragma=foreign_keys(0)&pragma=cache_size(-4000)
+```
+
+`ParseDSN` returns a `Config`, and `FormatDSN` writes one back.
 
 # How it works
 
